@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Petualangan di Kampung Tahu — Level 1 (Revisi Efek Suara Ceria)</title>
+<style>
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0;background:#000;overflow:hidden;touch-action:manipulation}
+#game{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);aspect-ratio:16/9;width:min(100vw,177.77778vh);background:#000;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#video,#levelIntroVideo,#hold{display:block;width:100%;height:100%;object-fit:fill;position:absolute;inset:0}
+#levelIntroVideo{display:none}
+#hold{pointer-events:none}
+#touch{position:absolute;inset:0;touch-action:manipulation;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="game" role="application" aria-label="Petualangan di Kampung Tahu Level 1">
+  <video id="video" preload="auto" playsinline webkit-playsinline aria-hidden="true" disablepictureinpicture></video>
+  <video id="levelIntroVideo" preload="auto" playsinline webkit-playsinline aria-hidden="true" disablepictureinpicture src="./slide7_kebun_kedelai.mp4"></video>
+  <img id="hold" alt="Adegan asli Petualangan di Kampung Tahu Level 1" draggable="false">
+  <div id="touch" aria-label="Sentuh tombol pada adegan permainan"></div>
+</div>
+<script>
+'use strict';
+/*
+ * REVISI LEVEL 1
+ * Seluruh visual dan suara narasi berasal dari level1.mp4 / stills (frame dari MP4).
+ * Tidak ada tombol baru: hanya area sentuh tak terlihat di atas tombol asli.
+ * Efek suara ceria direkam sebagai WAV original hasil sintesis dan diputar saat disentuh.
+ * Pilih A/B/C langsung membuka hasil, tanpa perlu tombol "Lihat jawaban".
+ * Tampilan soal ditahan pada frame asli agar kilau jawaban bawaan video tidak bocor;
+ * audio narasi pertanyaan tetap diputar.
+ */
+const scenes={
+  intro:{from:0,to:7.84,still:'intro.jpg'},
+  title:{from:7.93,to:14.20,still:'title.jpg'},
+  objectives:{from:14.22,to:24.30,still:'objectives.jpg'},
+  roadmap:{from:24.32,to:32.30,still:'roadmap.jpg'},
+  map:{from:32.30,to:40.35,still:'map.jpg'},
+  level_intro:{from:40.37,to:44.90,still:'level_intro_slide7_first.jpg'},
+  farm:{from:45.10,to:53.55,still:'farm.jpg'},
+  quiz:{from:53.68,to:57.45,still:'quiz.jpg'},
+  success:{from:58.60,to:62.90,still:'success.jpg'},
+  wrong:{from:63.08,to:66.15,still:'wrong.jpg'}
+};
+const game=document.getElementById('game');
+const video=document.getElementById('video');
+const levelIntroVideo=document.getElementById('levelIntroVideo');
+const hold=document.getElementById('hold');
+const touch=document.getElementById('touch');
+const asset=name=>'./stills/'+scenes[name].still;
+let scene='intro';
+let state='loading'; // loading | playing | wait | needGesture
+let playbackToken=0;
+let awaitFarmFrameToken=0;
+let soundEnabled=true;
+let audioContext=null;
+const SFX_GAIN=0.22; // volume cadangan Web Audio (ketika WAV tidak dapat diputar)
+const KEY_STAR='kampungtahu_star1';
+// Kunci baru agar status bisu yang mungkin tersimpan pada versi lama tidak ikut terbawa.
+const KEY_SOUND='kampungtahu_sound_enabled_ceria_v2';
+
+try {soundEnabled=localStorage.getItem(KEY_SOUND)!=='0';}catch(e){}
+video.muted=!soundEnabled;
+levelIntroVideo.muted=!soundEnabled;
+video.src='./level1.mp4';
+
+function still(name){
+  hold.src=asset(name);
+  hold.style.display='block';
+}
+still('intro');
+
+// Audio efek pendek asli (WAV) dibangkitkan khusus untuk game ini.
+// Beda dengan versi lama, efek ini tidak bergantung pada nada Web Audio yang pelan.
+// HTMLAudioElement.play() dijalankan langsung dari peristiwa sentuhan Android.
+const SOUND_FILES={
+  sring:'sring.wav',
+  mulai:'mulai.wav',
+  panah:'panah.wav',
+  lanjutkan:'lanjutkan.wav',
+  benar:'benar.wav',
+  salah:'salah.wav',
+  ulangi:'ulangi.wav',
+  bintang:'bintang.wav'
+};
+const soundBank={};
+Object.entries(SOUND_FILES).forEach(([name,file])=>{
+  const players=[0,1].map(()=>{
+    const audio=new Audio('./sfx/'+file);
+    audio.preload='auto';
+    audio.volume=1;
+    // Satu ketukan pertama akan membolehkan suara pada banyak browser Android.
+    try{audio.load();}catch(e){}
+    return audio;
+  });
+  soundBank[name]={players,next:0};
+});
+
+// Cadangan bila browser tertentu tidak memperbolehkan memutar WAV lokal.
+function unlockAudio(){
+  if(!soundEnabled)return null;
+  try{
+    if(!audioContext){
+      const Ctx=window.AudioContext||window.webkitAudioContext;
+      if(!Ctx)return null;
+      audioContext=new Ctx();
+    }
+    if(audioContext.state==='suspended'){
+      const p=audioContext.resume();
+      if(p&&typeof p.catch==='function')p.catch(()=>{});
+    }
+    return audioContext;
+  }catch(e){return null;}
+}
+function fallbackNote(f,delay,duration,volume=0.9,end=0){
+  const ctx=unlockAudio();
+  if(!ctx||!soundEnabled)return;
+  try{
+    const at=ctx.currentTime+delay;
+    const o=ctx.createOscillator(),g=ctx.createGain();
+    o.type='triangle';
+    o.frequency.setValueAtTime(f,at);
+    if(end)o.frequency.exponentialRampToValueAtTime(end,at+duration);
+    g.gain.setValueAtTime(.0001,at);
+    g.gain.exponentialRampToValueAtTime(Math.max(.001,SFX_GAIN*volume),at+.008);
+    g.gain.exponentialRampToValueAtTime(.0001,at+duration);
+    o.connect(g);g.connect(ctx.destination);
+    o.start(at);o.stop(at+duration+.015);
+    o.onended=()=>{try{o.disconnect();g.disconnect();}catch(e){}};
+  }catch(e){}
+}
+function fallbackSfx(name){
+  if(name==='salah'){
+    fallbackNote(493,0,.22,.85,390);
+    fallbackNote(370,.20,.25,.85,295);
+  }else if(name==='benar'||name==='bintang'){
+    fallbackNote(523,0,.17,1);fallbackNote(659,.12,.20,1);
+    fallbackNote(784,.26,.22,1);fallbackNote(1047,.40,.32,1);
+  }else{
+    fallbackNote(622,0,.21,1,1120);
+    fallbackNote(1319,.16,.31,1);
+    fallbackNote(1976,.25,.25,.65);
+  }
+}
+function sfx(name='sring'){
+  if(!soundEnabled)return;
+  const bank=soundBank[name]||soundBank.sring;
+  const a=bank.players[bank.next];
+  bank.next=(bank.next+1)%bank.players.length;
+  try{
+    a.pause();a.currentTime=0;
+    a.volume=1;
+    // Pemutaran dilakukan sinkron dengan pointerup/click, bukan menunggu video.
+    const p=a.play();
+    if(p&&typeof p.catch==='function')p.catch(()=>fallbackSfx(name));
+  }catch(e){fallbackSfx(name);}
+}
+
+
+function revealFarmAfterFrame(ticket){
+  // No early flash of the previous timestamp during the seek into the original MP4.
+  const stillCurrent=()=>ticket===playbackToken&&scene==='farm'&&state==='playing';
+  if(!stillCurrent())return;
+  if(typeof video.requestVideoFrameCallback==='function'){
+    const frameCheck=(_,metadata)=>{
+      if(!stillCurrent())return;
+      if(metadata.mediaTime>=scenes.farm.from-.02&&!video.seeking){
+        hold.style.display='none';
+      }else video.requestVideoFrameCallback(frameCheck);
+    };
+    video.requestVideoFrameCallback(frameCheck);
+  }else{
+    const waitSeek=()=>{
+      if(!stillCurrent()){video.removeEventListener('timeupdate',waitSeek);return;}
+      if(!video.seeking&&video.readyState>=2&&video.currentTime>=scenes.farm.from-.02){
+        video.removeEventListener('timeupdate',waitSeek);
+        hold.style.display='none';
+      }
+    };
+    video.addEventListener('timeupdate',waitSeek);
+    waitSeek();
+  }
+}
+function revealNewIntroFrame(ticket){
+  const isCurrent=()=>ticket===playbackToken&&scene==='level_intro'&&state==='playing';
+  if(!isCurrent())return;
+  let shown=false;
+  const reveal=()=>{
+    if(!isCurrent()||shown)return;
+    shown=true;hold.style.display='none';
+  };
+  if(typeof levelIntroVideo.requestVideoFrameCallback==='function'){
+    levelIntroVideo.requestVideoFrameCallback(()=>reveal());
+  }else{
+    const onTime=()=>{
+      if(!isCurrent()){levelIntroVideo.removeEventListener('timeupdate',onTime);return;}
+      if(levelIntroVideo.readyState>=2&&levelIntroVideo.currentTime>.02){
+        levelIntroVideo.removeEventListener('timeupdate',onTime);reveal();
+      }
+    };
+    levelIntroVideo.addEventListener('timeupdate',onTime);
+    onTime();
+  }
+}
+function startNewIntroVideo(ticket){
+  if(ticket!==playbackToken||scene!=='level_intro'||state!=='playing')return;
+  levelIntroVideo.muted=!soundEnabled;
+  let result;
+  try{result=levelIntroVideo.play();}
+  catch(e){state='needGesture';still(scene);return;}
+  if(result&&typeof result.catch==='function')result.catch(()=>{
+    if(ticket===playbackToken&&scene==='level_intro'){
+      state='needGesture';still(scene);
+    }
+  });
+  revealNewIntroFrame(ticket);
+}
+
+function attemptPlay(ticket){
+  if(ticket!==playbackToken||state!=='playing')return;
+  let result;
+  try {result=video.play();}
+  catch(e){state='needGesture';still(scene);return;}
+  if(!result||typeof result.then!=='function'){
+    if(ticket===playbackToken&&scene!=='quiz'&&!(scene==='farm'&&awaitFarmFrameToken===ticket))hold.style.display='none';
+    else if(scene==='farm'&&awaitFarmFrameToken===ticket)revealFarmAfterFrame(ticket);
+    return;
+  }
+  result.then(()=>{
+    if(ticket!==playbackToken||state!=='playing')return;
+    // Tahan visual soal asli: MP4 berisi kilau/reveal jawaban yang sudah terekam.
+    // Audio pertanyaan tetap berjalan, tetapi jawaban tidak bocor sebelum dipilih.
+    if(scene==='farm'&&awaitFarmFrameToken===ticket)revealFarmAfterFrame(ticket);
+    else if(scene!=='quiz')hold.style.display='none';
+  }).catch(()=>{
+    if(ticket!==playbackToken)return;
+    state='needGesture';
+    still(scene);
+  });
+}
+function enter(name){
+  if(!Object.prototype.hasOwnProperty.call(scenes,name))return;
+  const returningFromNewIntro=scene==='level_intro'&&name==='farm';
+  scene=name;
+  state='playing';
+  still(name); // cover any seek with a frame from the destination scene
+  if(returningFromNewIntro)hold.src='./stills/farm_start_slide7_bridge.jpg';
+  const ticket=++playbackToken;
+  awaitFarmFrameToken=returningFromNewIntro?ticket:0;
+  video.pause();
+  levelIntroVideo.pause();
+  levelIntroVideo.style.display='none';
+  if(name==='level_intro'){
+    // The new 7.957-s slide replaces ONLY this original Level 1 intro segment.
+    // Keep the original Level 1 MP4 paused to prevent doubled narration.
+    levelIntroVideo.currentTime=0;
+    levelIntroVideo.style.display='block';
+    startNewIntroVideo(ticket);
+    return;
+  }
+  const start=()=>{
+    if(ticket!==playbackToken)return;
+    try{video.currentTime=scenes[name].from;}
+    catch(e){state='needGesture';return;}
+    // play() dipanggil langsung di handler sentuh untuk mengizinkan audio di Android.
+    attemptPlay(ticket);
+  };
+  if(video.readyState>=1)start();
+  else video.addEventListener('loadedmetadata',start,{once:true});
+}
+function freeze(){
+  if(state!=='playing')return;
+  video.pause();
+  if(scene==='level_intro'){
+    levelIntroVideo.pause();
+    levelIntroVideo.style.display='none';
+    state='wait';
+    hold.src='./stills/level_intro_slide7_last.jpg';
+    hold.style.display='block';
+  }else{
+    state='wait';
+    still(scene);
+  }
+  // Setelah perkenalan habis, minta nama melalui lapisan game induk.
+  if(scene==='intro'&&window.parent!==window)
+    window.parent.postMessage({type:'kt:intro-finished'},'*');
+}
+function checkEnd(){
+  if(scene==='level_intro')return; // only slide7's ended event ends this clip
+  if(state==='playing'&&!video.seeking&&video.currentTime>=scenes[scene].to){
+    if(scene==='roadmap')enter('map');
+    else freeze();
+  }
+}
+function frameLoop(){checkEnd();requestAnimationFrame(frameLoop);}
+requestAnimationFrame(frameLoop);
+video.addEventListener('timeupdate',checkEnd);
+video.addEventListener('ended',()=>{if(state==='playing'&&scene!=='level_intro')freeze();});
+levelIntroVideo.addEventListener('ended',()=>{if(state==='playing'&&scene==='level_intro')freeze();});
+// Dalam game gabungan, kunjungan ulang masuk langsung ke pengantar Level 1.
+// Tanpa parameter, halaman Level 1 tetap dimulai persis seperti versi ZIP asal.
+const embeddedStart=new URLSearchParams(location.search).get('start');
+video.addEventListener('loadedmetadata',()=>{if(state==='loading')enter(embeddedStart==='level_intro'?'level_intro':'intro');},{once:true});
+video.addEventListener('error',()=>{if(state==='playing'){state='needGesture';still(scene);}});
+
+const hit=(x,y,l,t,r,b)=>x>=l&&x<=r&&y>=t&&y<=b;
+function awardStar(){try{localStorage.setItem(KEY_STAR,'1');}catch(e){}}
+function choose(answer){
+  if(answer===0){
+    awardStar(); // bintang didapat LANGSUNG saat memilih Kedelai
+    sfx('benar');
+    enter('success');
+  }else{
+    sfx('salah');
+    enter('wrong');
+  }
+}
+function toggleSound(){
+  soundEnabled=!soundEnabled;
+  video.muted=!soundEnabled;
+  levelIntroVideo.muted=!soundEnabled;
+  try{localStorage.setItem(KEY_SOUND,soundEnabled?'1':'0');}catch(e){}
+  if(soundEnabled){unlockAudio();sfx('sring');}
+}
+function dispatch(x,y){
+  if(state==='needGesture'){
+    // Untuk layar kuis, tap pertama pada jawaban tetap langsung berfungsi,
+    // meskipun browser tidak mengizinkan autoplay narasi.
+    if(scene==='quiz'){video.pause();state='wait';dispatch(x,y);return;}
+    // Autoplay suara dibatasi browser: sentuhan pertama pada adegan yang tampak
+    // memulai video tanpa menambah tombol Play baru.
+    unlockAudio();
+    sfx('sring'); // sentuhan pertama juga berbunyi walau baru membuka izin audio
+    state='playing';
+    if(scene==='level_intro')startNewIntroVideo(playbackToken);
+    else attemptPlay(playbackToken);
+    return;
+  }
+  // Kuis bisa dijawab segera ketika pilihan sudah terlihat, bahkan jika video
+  // pertanyaan masih berjalan. Adegan lain tetap menunggu titik interaksi.
+  if(state!=='wait' && !(state==='playing'&&scene==='quiz'))return;
+  switch(scene){
+    case 'intro':
+      if(hit(x,y,1110,550,1279,719)){
+        if(window.parent!==window)window.parent.postMessage({type:'kt:request-player-name'},'*');
+        else{sfx('panah');enter('title');}
+      }
+      break;
+    case 'title':
+      if(hit(x,y,470,550,815,705)){sfx('mulai');enter('objectives');}
+      break;
+    case 'objectives':
+      if(hit(x,y,1110,535,1279,719)){sfx('panah');enter('roadmap');}
+      break;
+    case 'map':
+      if(hit(x,y,1140,0,1279,115))toggleSound();
+      else if(hit(x,y,380,535,915,715)||hit(x,y,35,245,285,466)){
+        sfx('mulai');enter('level_intro');
+      }
+      break;
+    case 'level_intro':
+      // No MASUK KE KEBUN button is drawn in the supplied slide7.
+      // Use the already-existing green right-arrow button in the top toolbar.
+      break;
+    case 'farm':
+      if(hit(x,y,800,545,1250,715)){sfx('sring');enter('quiz');}
+      break;
+    case 'quiz':
+      // TIDAK perlu menekan "Lihat jawaban": sentuhan A/B/C langsung diproses.
+      if(hit(x,y,270,310,552,579))choose(0);
+      else if(hit(x,y,555,310,831,579))choose(1);
+      else if(hit(x,y,828,310,1125,579))choose(2);
+      break;
+    case 'success':
+      if(hit(x,y,370,590,950,719)){
+        awardStar();sfx('bintang');enter('map');
+        // Hanya memberi tahu aplikasi induk bahwa tombol asli AMBIL BINTANG! disentuh.
+        // Tidak mengubah fungsi pada pratinjau Level 1 yang dibuka sendiri.
+        if(window.parent!==window)window.parent.postMessage({type:'kt:level1-completed'},'*');
+      }
+      break;
+    case 'wrong':
+      // Tombol ASLI bertuliskan "COBA LAGI!" (fungsi ULANGI).
+      if(hit(x,y,700,500,1150,635)){sfx('ulangi');enter('quiz');}
+      else if(hit(x,y,1150,0,1279,112)){sfx('panah');enter('map');}
+      break;
+  }
+}
+touch.addEventListener('pointerdown',()=>{unlockAudio();},{passive:true});
+touch.addEventListener('pointerup',event=>{
+  event.preventDefault();
+  const rect=game.getBoundingClientRect();
+  if(!rect.width||!rect.height)return;
+  dispatch((event.clientX-rect.left)*1280/rect.width,(event.clientY-rect.top)*720/rect.height);
+});
+if(!window.PointerEvent){
+  touch.addEventListener('touchend',event=>{
+    if(!event.changedTouches.length)return;
+    event.preventDefault();
+    unlockAudio();
+    const rect=game.getBoundingClientRect(),t=event.changedTouches[0];
+    dispatch((t.clientX-rect.left)*1280/rect.width,(t.clientY-rect.top)*720/rect.height);
+  },{passive:false});
+}
+window.addEventListener('contextmenu',event=>event.preventDefault());
+// Integrasi Android: teruskan tombol Kembali dan siklus jeda ke pemain Level 1.
+// Tidak ada tombol/elemen visual tambahan.
+window.addEventListener('message',event=>{
+  if(event.source!==window.parent||!event.data)return;
+  switch(event.data.type){
+    case 'kt:back':window.KampungTahu.back();break;
+    case 'kt:pause':window.KampungTahu.pauseVideo();break;
+    case 'kt:resume':window.KampungTahu.resumeVideo();break;
+    case 'kt:continue-after-name':
+      if(scene==='intro'){sfx('panah');enter('title')}
+      break;
+    // Tombol visual baru di pojok kanan atas memakai mekanisme Level 1 yang sama.
+    case 'kt:toolbar-mulai':
+      if(scene==='map')dispatch(630,620);
+      else if(scene==='title')dispatch(620,620);
+      break;
+    case 'kt:toolbar-lanjut':
+      if(scene==='intro')dispatch(1200,650);
+      else if(scene==='title')dispatch(620,620);
+      else if(scene==='objectives')dispatch(1200,610);
+      else if(scene==='level_intro'&&state==='wait'){sfx('lanjutkan');enter('farm');}
+      else if(scene==='farm')dispatch(980,620);
+      else if(scene==='map')dispatch(630,620);
+      break;
+    case 'kt:toolbar-kembali':{
+      const previous={title:'intro',objectives:'title',roadmap:'objectives',map:'roadmap',level_intro:'map',farm:'level_intro',quiz:'farm',wrong:'quiz',success:'quiz'};
+      if(previous[scene]){sfx('panah');enter(previous[scene]);}
+      break;
+    }
+    case 'kt:toolbar-ulangi':
+      if(['quiz','wrong','success'].includes(scene)){sfx('ulangi');enter('quiz')}
+      break;
+  }
+});
+
+// Akses sederhana untuk integrasi Android WebView dan pengujian (tidak menambah UI).
+window.KampungTahu={
+  getState:()=>{let star=false;try{star=localStorage.getItem(KEY_STAR)==='1';}catch(e){}return {scene,state,soundEnabled,star};},
+  back(){
+    if(scene==='quiz'||scene==='farm'||scene==='level_intro'||scene==='wrong'||scene==='success'){
+      sfx('panah');enter('map');
+    }
+  },
+  pauseVideo(){if(state==='playing'){if(scene==='level_intro')levelIntroVideo.pause();else video.pause();}},
+  resumeVideo(){if(state==='playing'){if(scene==='level_intro')startNewIntroVideo(playbackToken);else attemptPlay(playbackToken);}}
+};
+</script>
+</body>
+</html>

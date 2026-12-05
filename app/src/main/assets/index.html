@@ -1,0 +1,897 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Petualangan di Kampung Tahu — Prototipe 5 Level</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}html,body{height:100%;margin:0;background:#000;overflow:hidden;touch-action:manipulation;font-family:sans-serif}
+#game{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,177.7778vh);aspect-ratio:16/9;overflow:hidden;background:#000;user-select:none;-webkit-user-select:none}
+#video,#lv2Video,#hold,#marks,#touch{position:absolute;inset:0;width:100%;height:100%}
+#video,#lv2Video,#hold{object-fit:fill}#lv2Video{display:none;pointer-events:none}#hold{pointer-events:none}#marks{pointer-events:none}#touch{touch-action:none}
+
+/* Overlay nama berskala 1280x720, konsisten di semua adegan dan iframe Level 1. */
+#playerOverlay{position:absolute;inset:0;width:100%;height:100%;z-index:30;pointer-events:none}
+/* Tombol diambil langsung dari video Petunjuk; tidak menggambar ulang ikon. */
+#topNav{position:absolute;top:1.5%;right:1%;z-index:36;display:none;align-items:center;justify-content:flex-end;gap:clamp(2px,.4vw,7px);pointer-events:auto}
+#topNav.visible{display:flex}
+/* Kuis bertema papan kayu mengembalikan nomor di sisi kiri kartu; toolbar tetap di kanan atas. */
+#topNav.lv2-quiz-layout{top:1.5%;bottom:auto}
+#topNav button{border:0;margin:0;padding:0;background:none;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;filter:drop-shadow(0 3px 3px #351c125c)}
+#topNav button img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#topNav button:focus-visible{outline:3px solid #ffe872;outline-offset:1px;border-radius:12px}
+#topNav button:active{transform:scale(.93)}
+#topNav .nav-start{width:clamp(68px,11.5vw,155px);height:clamp(22px,4.0vw,55px)}
+#topNav .nav-icon{width:clamp(31px,4.7vw,61px);height:clamp(31px,4.7vw,61px)}
+#introGuide{position:absolute;inset:0;z-index:28;display:none;background:#000}
+#introGuide.visible{display:block}
+#introGuideVideo,#introGuideHold,#introGuideTouch{position:absolute;inset:0;width:100%;height:100%}
+#introGuideVideo,#introGuideHold{object-fit:fill}
+#introGuideHold{pointer-events:none}
+#introGuideTouch{touch-action:manipulation;cursor:pointer}
+#nameDialog{position:absolute;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(27,16,8,.69);padding:3.5%;color:#fff2c4}
+#nameDialog.visible{display:flex}
+#nameForm{width:min(77%,650px);max-width:650px;max-height:96%;overflow:auto;padding:clamp(12px,2.3vw,25px);background:linear-gradient(145deg,#c78845,#965523 48%,#683717);border:5px solid #ebba53;border-radius:24px;box-shadow:0 8px 0 #47220e,0 20px 55px rgba(0,0,0,.5),inset 0 0 0 3px #e9be7a;text-align:center}
+#nameForm h2{margin:0 0 7px;font-weight:900;font-size:clamp(18px,2.65vw,34px);text-shadow:0 3px 2px #5f2c10}
+#nameForm p{margin:0 0 15px;font-size:clamp(12px,1.5vw,19px);font-weight:650;color:#fff0bc}
+#nameField{display:block;margin:0 auto 11px;width:94%;max-width:500px;border:3px solid #f4d18d;border-radius:12px;padding:12px 14px;background:#fffbf0;color:#51310e;text-align:center;font-size:clamp(16px,2.2vw,26px);font-weight:750;outline:none}
+#nameField:focus{border-color:#fae078;box-shadow:0 0 0 4px #f8dc7970}
+#nameError{min-height:18px;margin:0 0 9px;font-size:14px;color:#ffe0ca}
+#nameSubmit{cursor:pointer;background:linear-gradient(#93db59,#4eab3c);border:3px solid #f9d86d;border-radius:18px;padding:10px 22px;font-size:clamp(16px,1.8vw,23px);font-weight:900;color:#fff;text-shadow:0 2px 2px #42662d;box-shadow:0 5px 0 #387e29}
+#nameSubmit:active{transform:translateY(3px);box-shadow:0 2px 0 #387e29}
+</style></head><body>
+<div id="game" role="application" aria-label="Petualangan di Kampung Tahu. Sentuh tombol yang sudah ada di layar.">
+<video id="video" playsinline webkit-playsinline preload="metadata" aria-hidden="true"></video>
+<video id="lv2Video" playsinline webkit-playsinline preload="auto" aria-hidden="true" disablepictureinpicture></video>
+<img id="hold" alt="Tangkapan gambar asli dari video Petualangan di Kampung Tahu">
+<canvas id="marks" width="1280" height="720" aria-hidden="true"></canvas>
+<div id="touch" aria-label="Area sentuh transparan di atas tombol asli dalam video"></div>
+<!-- Level 1 asli direproduksi tanpa komponen visual atau tombol baru. -->
+<iframe id="level1Player" title="Level 1 — versi sound effect ceria"
+  allow="autoplay" style="display:none;position:absolute;inset:0;width:100%;height:100%;border:0;background:#000"></iframe>
+<section id="introGuide" aria-label="Video petunjuk permainan sebelum memulai" aria-hidden="true">
+  <video id="introGuideVideo" playsinline webkit-playsinline muted preload="auto" disablepictureinpicture aria-hidden="true" src="intro_guide/slide4.mp4"></video>
+  <img id="introGuideHold" alt="Petunjuk Permainan dari video asli" src="intro_guide/petunjuk_awal.png">
+  <div id="introGuideTouch" role="button" aria-label="Setelah petunjuk selesai, sentuh Mulai Petualangan atau panah lanjut" tabindex="-1"></div>
+</section>
+<div id="topNav" aria-label="Tombol navigasi permainan dari video Petunjuk">
+  <button class="nav-start" type="button" data-nav="mulai" title="Mulai Petualangan" aria-label="Mulai Petualangan"><img src="intro_guide/mulai.png" alt=""></button>
+  <button class="nav-icon" type="button" data-nav="lanjut" title="Lanjut ke adegan berikutnya" aria-label="Lanjut"><img src="intro_guide/lanjut.png" alt=""></button>
+  <button class="nav-icon" type="button" data-nav="kembali" title="Kembali ke adegan sebelumnya" aria-label="Kembali"><img src="intro_guide/kembali.png" alt=""></button>
+  <button class="nav-icon" type="button" data-nav="ulangi" title="Ulangi kuis saat ini" aria-label="Ulangi kuis"><img src="intro_guide/ulangi.png" alt=""></button>
+</div>
+<canvas id="playerOverlay" width="1280" height="720" aria-hidden="true"></canvas>
+<div id="nameDialog" role="dialog" aria-modal="true" aria-labelledby="nameTitle">
+  <form id="nameForm" autocomplete="off">
+    <h2 id="nameTitle">🌿 Siapa Nama Petualang Hebat?</h2>
+    <p>Isi namamu sebelum memulai petualangan di Kampung Tahu!</p>
+    <label for="nameField" style="position:absolute;left:-9999px">Nama pemain</label>
+    <input id="nameField" name="playerName" type="text" maxlength="22" placeholder="Ketik namamu di sini" autocomplete="off" autocapitalize="words" spellcheck="false" required>
+    <div id="nameError" role="status" aria-live="polite"></div>
+    <button id="nameSubmit" type="submit">MULAI PETUALANGAN! ✨</button>
+  </form>
+</div>
+</div>
+<script>
+'use strict';
+const SCENES={"intro":{"from":0.2,"to":7.85,"hold":7.45,"then":"wait","image":"intro.jpg"},"title":{"from":8.06,"to":14.22,"hold":13.55,"then":"wait","image":"title.jpg"},"objectives":{"from":14.36,"to":24.28,"hold":23.93,"then":"wait","image":"objectives.jpg"},"roadmap":{"from":24.46,"to":32.29,"hold":31.9,"then":"map","image":"roadmap.jpg"},"map0":{"from":32.51,"to":40.25,"hold":39.65,"then":"wait","image":"map0.jpg"},"lv1_intro":{"from":40.49,"to":44.96,"hold":44.6,"then":"wait","image":"lv1_intro.jpg"},"lv1_farm":{"from":45.16,"to":53.52,"hold":53.25,"then":"lv1_quiz","image":"lv1_farm.jpg"},"lv1_quiz":{"from":53.75,"to":58.33,"hold":57.85,"then":"wait","image":"lv1_quiz.jpg"},"lv1_yes":{"from":58.61,"to":62.88,"hold":62.5,"then":"wait","image":"lv1_yes.jpg"},"lv1_no":{"from":63.2,"to":66.25,"hold":65.93,"then":"wait","image":"lv1_no.jpg"},"map1":{"from":66.5,"to":70.92,"hold":70.6,"then":"wait","image":"map1.jpg"},"lv2_intro":{"from":75.3,"to":82.52,"hold":82.05,"then":"wait","image":"lv2_intro.jpg"},"lv2_process":{"from":0.0,"to":54.57,"hold":54.53,"then":"wait","image":"lv2_process.jpg"},"lv2_quiz":{"from":0.0,"to":5.0,"hold":4.95,"then":"wait","image":"lv2_quiz.jpg"},"lv2_yes":{"from":117.82,"to":120.27,"hold":120.05,"then":"wait","image":"lv2_yes.jpg"},"lv2_no":{"from":120.52,"to":123.54,"hold":123.25,"then":"wait","image":"lv2_no.jpg"},"map2":{"from":123.9,"to":131.53,"hold":131.3,"then":"wait","image":"map2.jpg"},"lv3_intro":{"from":131.88,"to":140.18,"hold":139.7,"then":"wait","image":"lv3_intro.jpg"},"lv3_demo":{"from":140.24,"to":148.27,"hold":147.95,"then":"wait","image":"lv3_demo.jpg"},"lv3_quiz":{"from":148.56,"to":151.96,"hold":151.85,"then":"wait","image":"lv3_quiz.jpg"},"lv3_yes":{"from":154.38,"to":155.45,"hold":155.29,"then":"wait","image":"lv3_yes.jpg"},"lv3_no":{"from":155.72,"to":158.76,"hold":158.45,"then":"wait","image":"lv3_no.jpg"},"map3":{"from":158.99,"to":168.72,"hold":168.38,"then":"wait","image":"map3.jpg"},"lv4_intro":{"from":169.02,"to":175.78,"hold":175.48,"then":"wait","image":"lv4_intro.jpg"},"lv4_continue":{"from":175.9,"to":178.76,"hold":178.51,"then":"wait","image":"lv4_continue.jpg"},"lv4_quiz":{"from":179.04,"to":188.77,"hold":188.48,"then":"wait","image":"lv4_quiz.jpg"},"lv4_yes":{"from":189.05,"to":190.12,"hold":189.93,"then":"wait","image":"lv4_yes.jpg"},"lv4_no":{"from":190.42,"to":198.0,"hold":197.68,"then":"wait","image":"lv4_no.jpg"},"map4":{"from":198.26,"to":208.01,"hold":207.64,"then":"wait","image":"map4.jpg"},"lv5_intro":{"from":208.3,"to":216.01,"hold":215.72,"then":"lv5_quiz","image":"lv5_intro.jpg"},"lv5_quiz":{"from":216.3,"to":219.2,"hold":219.05,"then":"wait","image":"lv5_quiz.jpg"},"lv5_yes":{"from":226.27,"to":227.31,"hold":227.13,"then":"wait","image":"lv5_yes.jpg"},"lv5_no":{"from":227.57,"to":235.18,"hold":234.85,"then":"wait","image":"lv5_no.jpg"},"ending":{"from":235.53,"to":243.17,"hold":242.77,"then":"wait","image":"ending.jpg"}};
+const video=document.querySelector('#video'),hold=document.querySelector('#hold'),canvas=document.querySelector('#marks'),ctx=canvas.getContext('2d'),game=document.querySelector('#game');
+const TOUCH=document.querySelector('#touch');
+const lv2Video=document.getElementById('lv2Video');
+// Narasi asli kuis urutan dari MP4 proyek sebelum Slide17 (bukan suara sintetis).
+const lv2QuizNarration=new Audio('level2/narasi_kuis_urutan_asli.m4a');
+lv2QuizNarration.preload='auto';
+let lv2NarrationStarted=false;
+function stopLv2Narration(){
+ lv2QuizNarration.pause();lv2NarrationStarted=false;
+ try{lv2QuizNarration.currentTime=0}catch(e){}
+}
+function playLv2Narration(){
+ if(scene!=='lv2_quiz'||lv2QuizNarration.ended)return;
+ if(!lv2NarrationStarted){lv2NarrationStarted=true;try{lv2QuizNarration.currentTime=0}catch(e){}}
+ const p=lv2QuizNarration.play();if(p&&p.catch)p.catch(()=>{});
+}
+
+const level1Player=document.getElementById('level1Player');
+const introGuide=document.getElementById('introGuide');
+const introGuideVideo=document.getElementById('introGuideVideo');
+const introGuideHold=document.getElementById('introGuideHold');
+const introGuideTouch=document.getElementById('introGuideTouch');
+const topNav=document.getElementById('topNav');
+let guideActive=false,guideComplete=false,guideDismissed=false;
+function showIntroGuide(){
+ if(guideActive||guideDismissed||!level1Active)return;
+ guideActive=true;guideComplete=false;
+ topNav.classList.remove('visible');
+ introGuide.style.display='block';introGuide.classList.add('visible');
+ introGuide.setAttribute('aria-hidden','false');
+ introGuideHold.src='intro_guide/petunjuk_awal.png';introGuideHold.style.display='block';
+ introGuideVideo.pause();introGuideVideo.currentTime=0;
+ const r=introGuideVideo.play();
+ if(r && typeof r.then==='function')r.then(()=>{
+   if(guideActive)introGuideHold.style.display='none';
+ }).catch(()=>{
+   // Browser tertentu tidak mengizinkan autoplay; tampilkan frame akhir petunjuk
+   // sehingga tombol asli tetap dapat disentuh.
+   if(guideActive)finishIntroGuideVideo();
+ });
+}
+function finishIntroGuideVideo(){
+ if(!guideActive)return;
+ guideComplete=true;introGuideVideo.pause();
+ introGuideHold.src='intro_guide/petunjuk_akhir.jpg';introGuideHold.style.display='block';
+}
+introGuideVideo.addEventListener('ended',finishIntroGuideVideo);
+introGuideVideo.addEventListener('error',finishIntroGuideVideo);
+function closeIntroGuide(sound='panah'){
+ if(!guideActive||!guideComplete)return;
+ if(sound)sfx(sound);
+ guideActive=false;guideDismissed=true;
+ introGuideVideo.pause();introGuide.classList.remove('visible');
+ introGuide.style.display='none';introGuide.setAttribute('aria-hidden','true');
+ topNav.classList.add('visible');
+ // Menggunakan callback lama dari proyek asli: intro -> title, tanpa mengubah
+ // urutan scene, waktu jeda, atau video Level 1.
+ sendContinueAfterName();
+}
+introGuideTouch.addEventListener('pointerup',event=>{
+ event.preventDefault();if(!guideComplete)return;
+ const b=introGuide.getBoundingClientRect(),x=(event.clientX-b.left)*1280/b.width,y=(event.clientY-b.top)*720/b.height;
+ if((x>=806&&x<=1030&&y>=140&&y<=218))closeIntroGuide('mulai');
+ else if((x>=818&&x<=942&&y>=245&&y<=366)||(x>=1172&&x<=1278&&y>=610&&y<=720))closeIntroGuide('panah');
+});
+introGuideTouch.addEventListener('keydown',event=>{
+ if(guideComplete&&(event.key==='Enter'||event.key===' ')){event.preventDefault();closeIntroGuide('mulai');}
+});
+// Nama disimpan secara lokal (offline) dalam perangkat; tidak dikirim ke jaringan.
+const PLAYER_NAME_KEY='kt_player_name_v1';
+let playerName='';
+try{playerName=(localStorage.getItem(PLAYER_NAME_KEY)||'').trim().slice(0,22)}catch(e){}
+const nameDialog=document.getElementById('nameDialog');
+const nameForm=document.getElementById('nameForm');
+const nameField=document.getElementById('nameField');
+const nameError=document.getElementById('nameError');
+const playerCanvas=document.getElementById('playerOverlay');
+const playerCtx=playerCanvas.getContext('2d');
+let namePromptOpen=false;
+function showNameForm(){
+ if(playerName||namePromptOpen)return;
+ namePromptOpen=true;
+ nameError.textContent='';
+ nameDialog.classList.add('visible');
+ nameField.value='';
+ requestAnimationFrame(()=>nameField.focus());
+}
+function sendContinueAfterName(){
+ if(level1Active)level1Signal('kt:continue-after-name');
+}
+nameForm.addEventListener('submit',event=>{
+ event.preventDefault();
+ // Teks polos, tanpa HTML; batasi untuk mencegah nama menutupi piala.
+ const clean=Array.from(nameField.value.replace(/\s+/g,' ').trim()).slice(0,22).join('');
+ if(!clean){nameError.textContent='Isi namamu dahulu, ya!';nameField.focus();return}
+ playerName=clean;
+ try{localStorage.setItem(PLAYER_NAME_KEY,playerName)}catch(e){}
+ namePromptOpen=false;nameDialog.classList.remove('visible');
+ sfx('mulai');
+ drawPlayerOverlay();
+ showIntroGuide();
+});
+function pillShape(context,x,y,w,h,r){
+ // Manual rounding for Android WebView versions without Canvas.roundRect().
+ context.beginPath();context.moveTo(x+r,y);context.lineTo(x+w-r,y);
+ context.quadraticCurveTo(x+w,y,x+w,y+r);context.lineTo(x+w,y+h-r);
+ context.quadraticCurveTo(x+w,y+h,x+w-r,y+h);context.lineTo(x+r,y+h);
+ context.quadraticCurveTo(x,y+h,x,y+h-r);context.lineTo(x,y+r);
+ context.quadraticCurveTo(x,y,x+r,y);context.closePath();
+}
+function drawPlayerOverlay(){
+ playerCtx.clearRect(0,0,1280,720);
+ if(!playerName)return;
+ // Papan sapaan bergaya kayu di pojok kiri atas pada SELURUH LEVEL, termasuk iframe Level 1.
+ const x=15,y=13,w=270,h=55,c=playerCtx;
+ c.save();
+ c.shadowColor='rgba(32,15,3,.55)';c.shadowBlur=7;c.shadowOffsetY=4;
+ const grad=c.createLinearGradient(x,y,x,y+h);
+ grad.addColorStop(0,'#b97c3f');grad.addColorStop(.52,'#8b4c22');grad.addColorStop(1,'#623217');
+ pillShape(c,x,y,w,h,15);c.fillStyle=grad;c.fill();
+ c.shadowBlur=0;c.shadowOffsetY=0;
+ c.strokeStyle='#f2c564';c.lineWidth=3;c.stroke();
+ c.strokeStyle='rgba(255,236,175,.26)';c.lineWidth=1.5;
+ c.beginPath();c.moveTo(x+15,y+13);c.lineTo(x+w-15,y+13);c.stroke();
+ // Ornamen daun kecil, tanpa objek visual tambahan di scene game.
+ c.fillStyle='#86cc50';c.beginPath();c.ellipse(x+31,y+28,10,6,-.65,0,Math.PI*2);c.fill();
+ c.strokeStyle='#42652b';c.lineWidth=2;c.beginPath();c.moveTo(x+20,y+38);c.lineTo(x+43,y+18);c.stroke();
+ let label='Hai, '+playerName;
+ let size=27;
+ do{c.font='900 '+size+'px Trebuchet MS, Arial, sans-serif'; if(c.measureText(label).width<=205)break;size-=1}while(size>14);
+ c.textAlign='left';c.textBaseline='middle';c.fillStyle='#fff3cc';
+ c.shadowColor='#402009';c.shadowBlur=2;c.shadowOffsetY=2;
+ c.fillText(label,x+56,y+29);
+ c.restore();
+ // Kotak kuning keemasan yang benar-benar muncul di adegan piala pada detik 241.6+.
+ if(!level1Active&&scene==='ending' && (waiting || video.currentTime>=241.6)){
+  c.save();
+  let size=53;
+  do{c.font='900 '+size+'px Trebuchet MS, Arial, sans-serif';if(c.measureText(playerName).width<=600)break;size-=1}while(size>25);
+  c.textAlign='center';c.textBaseline='middle';
+  c.lineJoin='round';c.lineWidth=3.5;
+  c.strokeStyle='rgba(255,231,151,.9)';
+  c.shadowColor='rgba(58,29,4,.55)';c.shadowBlur=3;c.shadowOffsetY=3;
+  c.strokeText(playerName,640,582);
+  c.fillStyle='#69310c';c.fillText(playerName,640,582);
+  c.restore();
+ }
+}
+
+let level1Active=false, level1Finishing=false;
+function level1Signal(type){
+ if(level1Active&&level1Player.contentWindow)
+   level1Player.contentWindow.postMessage({type},'*');
+}
+function openOriginalLevel1(replay=false){
+ video.pause();playing=false;waiting=false;gestureNeeded=false;++playToken;
+ level1Active=true;level1Finishing=false;
+ level1Player.style.pointerEvents='auto';
+ level1Player.style.display='block';
+ level1Player.src='level1/index.html'+(replay?'?start=level_intro':'');
+}
+function onOriginalLevel1Complete(){
+ if(!level1Active||level1Finishing)return;
+ level1Finishing=true;
+ setProgress(1); // menghubungkan bintang Level 1 dengan progres Level 2–5
+ syncSoundSetting(); // ikon suara di Level 1 dan peta berbagi preferensi yang sama
+ level1Player.style.pointerEvents='none'; // hindari sentuhan ganda saat transisi
+ // Pertahankan efek suara "bintang" sampai selesai sebelum melepas modul Level 1.
+ setTimeout(()=>{
+   level1Player.style.display='none';
+   level1Player.src='about:blank';
+   level1Player.style.pointerEvents='auto';
+   level1Active=false;level1Finishing=false;
+   go(mapScene()); // peta asli proyek penuh dengan Level 2 terbuka
+ },1300);
+}
+window.addEventListener('message',event=>{
+ if(event.source!==level1Player.contentWindow||!event.data)return;
+ if(event.data.type==='kt:level1-completed')onOriginalLevel1Complete();
+ if(event.data.type==='kt:intro-finished'){if(playerName)showIntroGuide();else showNameForm();}
+ if(event.data.type==='kt:request-player-name'){
+   if(playerName)showIntroGuide();else showNameForm();
+ }
+});
+function gamePause(){if(guideActive)introGuideVideo.pause();if(level1Active)level1Signal('kt:pause');else{video.pause();lv2Video.pause();lv2QuizNarration.pause();}}
+function gameResume(){if(guideActive&&!guideComplete){const p=introGuideVideo.play();if(p&&p.catch)p.catch(()=>finishIntroGuideVideo());}if(level1Active)level1Signal('kt:resume');else{if(scene==='lv2_quiz'&&lv2NarrationStarted&&!lv2QuizNarration.ended)playLv2Narration();if(playing){if(isLv2Clip(scene))startLv2Clip(playToken);else startPlayback(scene,playToken)}}}
+const lvlStarts=['lv1_intro','lv2_intro','lv3_intro','lv4_intro','lv5_intro'];
+const correctOrder=[0,3,1,5,2,4]; // gambar Slide 17: cuci, giling, masak, saring+cuka, tuang ke cetakan, pres. Jawaban mengikuti urutan sentuhan 1–6.
+const L4CORRECT=[2,3]; // tahu isi, tahu bakso. Gethuk diberi tanda centang keliru oleh sumber video.
+const L5CORRECT=[1,5,6,7,9]; // Sesuai anotasi hijau yang dikonfirmasi pengguna untuk kuis Level 5.
+const boxes={
+ lv1_quiz:[[285,318,550,569],[560,318,829,568],[840,317,1113,565]],
+ lv2_quiz:[[262,288,505,496],[521,288,763,495],[777,290,1019,495],[261,504,505,718],[521,503,763,718],[777,503,1019,718]],
+ lv3_quiz:[[140,532,620,691],[722,531,1233,689]],
+ lv4_quiz:[[193,202,466,433],[522,184,772,449],[854,188,1105,443],[299,465,646,704],[704,464,1002,706]],
+ lv5_quiz:[[38,157,259,360],[269,28,483,257],[517,156,748,398],[771,31,1012,260],[1018,137,1247,364],[277,290,479,546],[761,290,958,516],[17,489,262,708],[482,466,752,711],[999,458,1217,704]]
+};
+let progress=0,scene='intro',waiting=false,playing=false,gestureNeeded=false,choice=-1,selected=[],playToken=0,unmutedByUser=false;
+
+// Semua efek suara Level 2–5 + END menggunakan WAV CERIA asli dari modul Level 1.
+// Tidak menambah gambar, tombol, atau aset video dan tidak menyentuh kode Level 1.
+const SOUND_KEY='kampungtahu_sound_enabled_ceria_v2';
+const SOUND_FILES={sring:'sring.wav',mulai:'mulai.wav',panah:'panah.wav',lanjutkan:'lanjutkan.wav',benar:'benar.wav',salah:'salah.wav',ulangi:'ulangi.wav',bintang:'bintang.wav'};
+let soundEnabled=true, audioContext=null, lastEffect=null, endingCelebrated=false;
+function syncSoundSetting(){
+ try{soundEnabled=localStorage.getItem(SOUND_KEY)!=='0'}catch(e){soundEnabled=true}
+ video.muted=!soundEnabled;
+ lv2Video.muted=!soundEnabled;
+ lv2QuizNarration.muted=!soundEnabled;
+}
+syncSoundSetting();
+const soundBank={};
+Object.entries(SOUND_FILES).forEach(([name,file])=>{
+ const players=[0,1].map(()=>{
+   const a=new Audio('level1/sfx/'+file);
+   a.preload='auto';a.volume=1;
+   try{a.load()}catch(e){}
+   return a;
+ });
+ soundBank[name]={players,next:0};
+});
+function unlockAudio(){
+ if(!soundEnabled)return null;
+ try{
+   if(!audioContext){const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return null;audioContext=new Ctx()}
+   if(audioContext.state==='suspended'){
+     const p=audioContext.resume();if(p&&typeof p.catch==='function')p.catch(()=>{});
+   }
+   return audioContext;
+ }catch(e){return null}
+}
+function fallbackNote(freq,delay,duration,level=1,endFreq=0){
+ const c=unlockAudio();if(!c||!soundEnabled)return;
+ try{
+  const t=c.currentTime+delay,o=c.createOscillator(),g=c.createGain();
+  o.type='triangle';o.frequency.setValueAtTime(freq,t);
+  if(endFreq)o.frequency.exponentialRampToValueAtTime(endFreq,t+duration);
+  g.gain.setValueAtTime(.0001,t);
+  g.gain.exponentialRampToValueAtTime(.22*level,t+.008);
+  g.gain.exponentialRampToValueAtTime(.0001,t+duration);
+  o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+duration+.015);
+  o.onended=()=>{try{o.disconnect();g.disconnect()}catch(e){}};
+ }catch(e){}
+}
+function fallbackSfx(name){
+ if(name==='salah'){
+   fallbackNote(493,0,.22,.85,390);fallbackNote(370,.20,.25,.85,295);
+ }else if(name==='benar'||name==='bintang'){
+   fallbackNote(523,0,.17);fallbackNote(659,.12,.20);
+   fallbackNote(784,.26,.22);fallbackNote(1047,.40,.32);
+ }else if(name==='ulangi'){
+   fallbackNote(450,0,.16,1,750);fallbackNote(780,.13,.24);
+ }else{
+   fallbackNote(622,0,.21,1,1120);
+   fallbackNote(1319,.16,.31);fallbackNote(1976,.25,.25,.65);
+ }
+}
+function sfx(name='sring'){
+ if(!soundEnabled)return;
+ const bank=soundBank[name]||soundBank.sring;
+ const a=bank.players[bank.next];bank.next=(bank.next+1)%bank.players.length;
+ lastEffect=name;
+ try{
+   a.pause();a.currentTime=0;a.volume=1;
+   // Dipanggil sinkron pada peristiwa sentuh, bukan menunggu transisi video.
+   const p=a.play();if(p&&typeof p.catch==='function')p.catch(()=>fallbackSfx(name));
+ }catch(e){fallbackSfx(name)}
+}
+function toggleSound(){
+ if(soundEnabled)sfx('panah'); // konfirmasi sebelum suara dimatikan
+ soundEnabled=!soundEnabled;
+ video.muted=!soundEnabled;
+ lv2Video.muted=!soundEnabled;
+ lv2QuizNarration.muted=!soundEnabled;
+ try{localStorage.setItem(SOUND_KEY,soundEnabled?'1':'0')}catch(e){}
+ if(!soundEnabled){
+   for(const bank of Object.values(soundBank))for(const a of bank.players){
+     // Jangan putuskan konfirmasi mute yang baru saja dibunyikan.
+     if(a.src.endsWith('/panah.wav')&&!a.paused)continue;
+     try{a.pause()}catch(e){}
+   }
+ }else{unlockAudio();sfx('sring')}
+}
+
+try{progress=Math.max(0,Math.min(5,Number(localStorage.getItem('kt_full_progress')||0)))}catch{}
+const snap=id=>id==='lv2_process'?(waiting?'stills/lv2_slide15_end.jpg':'stills/lv2_slide15_first.jpg'):id==='lv2_quiz'?'stills/lv2_quiz_slide17_desa.jpg':id==='lv3_quiz'?'stills/lv3_drag_base.jpg':id==='lv4_quiz'?'stills/lv4_quiz_nobutton.jpg':id==='lv5_quiz'?'stills/lv5_quiz_interactive.jpg':'stills/'+SCENES[id].image;
+const rect=(x,y,a,b,c,d)=>x>=a&&x<=c&&y>=b&&y<=d;
+const inBox=(x,y,r)=>r&&rect(x,y,...r);
+function showFrame(id){hold.src=snap(id);hold.style.display='block';}
+// LEVEL 3 – 5 tahu putih dan 4 tahu kuning yang ditandai pada gambar pengguna.
+// Satu tahu putih dan satu tahu kuning di nampan adalah CONTOH TETAP pada gambar latar.
+// Semua objek tarik diambil dari dua sprite tahu asli, tanpa mengubah contoh di nampan.
+const lv3Specs=[
+ // 5 tahu putih sesuai lima lingkaran merah di referensi
+ ['putih_1','putih',132,346,225,572,'boy'],          // keranjang kiri atas
+ ['putih_2','putih',624,345,301,570,'boy'],          // wadah belakang tengah
+ ['putih_3','putih',1238,431,464,572,'boy'],         // kanan atas
+ ['putih_4','putih',1237,542,539,575,'boy'],         // kanan bawah
+ ['putih_5','putih',41,612,275,603,'boy'],           // kiri bawah
+ // 4 tahu kuning sesuai empat lingkaran hijau di referensi
+ ['kuning_1','kuning',59,347,825,570,'girl'],        // keranjang kiri atas
+ ['kuning_2','kuning',44,559,890,604,'girl'],        // kiri bawah
+ ['kuning_3','kuning',682,649,1038,572,'girl'],      // meja tengah bawah
+ ['kuning_4','kuning',1174,431,1115,588,'girl']     // kanan atas
+];
+const lv3Pieces=Object.fromEntries(lv3Specs.map(([name,type,x,y,dropX,dropY,correct])=>[
+ name,{type,src:'stills/lv3_tofu_'+type+'.png',startX:x,startY:y,x,y,
+       w:100,h:78,placed:false,correct,dropX,dropY}
+]));
+let lv3Drag=null,lv3ReturnAnimation=0,lv3CompleteTimer=0;
+const lv3Images={putih:new Image(),kuning:new Image()};
+for(const [type,img] of Object.entries(lv3Images)){
+ img.onload=()=>{if(scene==='lv3_quiz')drawSelection()};
+ img.src='stills/lv3_tofu_'+type+'.png';
+}
+for(const piece of Object.values(lv3Pieces))piece.image=lv3Images[piece.type];
+function resetLv3(){
+ lv3Drag=null;
+ if(lv3ReturnAnimation)cancelAnimationFrame(lv3ReturnAnimation);
+ if(lv3CompleteTimer)clearTimeout(lv3CompleteTimer);
+ lv3ReturnAnimation=0;lv3CompleteTimer=0;
+ for(const piece of Object.values(lv3Pieces)){
+  piece.x=piece.startX;piece.y=piece.startY;piece.placed=false;
+ }
+}
+function clearSelection(){selected=[];choice=-1;resetLv3();resetLv4();resetLv5();ctx.clearRect(0,0,1280,720)}
+function renderLv3Pieces(){
+ // Tahu yang sudah benar menumpuk rapi dan ukurannya sedikit diperkecil agar muat.
+ // Objek yang masih dapat diseret tetap tampil pada posisi sesuai anotasi pengguna.
+ const entries=Object.entries(lv3Pieces);
+ if(lv3Drag){
+  const at=entries.findIndex(([name])=>name===lv3Drag.name);
+  if(at>=0)entries.push(...entries.splice(at,1)); // objek aktif selalu di atas
+ }
+ for(const [name,p] of entries){
+  if(p.image.complete&&p.image.naturalWidth){
+   const w=p.placed?72:p.w,h=p.placed?57:p.h;
+   ctx.drawImage(p.image,p.x-w/2,p.y-h/2,w,h);
+  }
+ }
+}
+function level3DragStart(x,y,pointerId){
+ if(scene!=='lv3_quiz'||!waiting||lv3Drag||lv3ReturnAnimation)return false;
+ // Kartu agak berdekatan: pilih sumber terdekat, bukan item pertama dalam daftar.
+ const matches=Object.entries(lv3Pieces)
+  .filter(([name,p])=>!p.placed&&Math.abs(x-p.x)<p.w/2+12&&Math.abs(y-p.y)<p.h/2+12)
+  .sort((a,b)=>(x-a[1].x)**2+(y-a[1].y)**2-( (x-b[1].x)**2+(y-b[1].y)**2 ));
+ if(!matches.length)return false;
+ const [name,p]=matches[0];
+ lv3Drag={name,pointerId,offsetX:p.x-x,offsetY:p.y-y};
+ sfx('sring');return true;
+}
+function level3DragMove(x,y,pointerId){
+ if(!lv3Drag||lv3Drag.pointerId!==pointerId)return false;
+ const p=lv3Pieces[lv3Drag.name];
+ p.x=Math.max(p.w/2,Math.min(1280-p.w/2,x+lv3Drag.offsetX));
+ p.y=Math.max(p.h/2,Math.min(720-p.h/2,y+lv3Drag.offsetY));
+ drawSelection();return true;
+}
+function level3Return(p){
+ const x=p.x,y=p.y,start=performance.now(),duration=260;
+ function frame(now){
+  if(scene!=='lv3_quiz'||!waiting){lv3ReturnAnimation=0;return}
+  const t=Math.min(1,(now-start)/duration),ease=1-Math.pow(1-t,3);
+  p.x=x+(p.startX-x)*ease;p.y=y+(p.startY-y)*ease;
+  drawSelection();
+  if(t<1)lv3ReturnAnimation=requestAnimationFrame(frame);
+  else lv3ReturnAnimation=0;
+ }
+ lv3ReturnAnimation=requestAnimationFrame(frame);
+}
+function level3DragEnd(x,y,pointerId,cancelled=false){
+ if(!lv3Drag||lv3Drag.pointerId!==pointerId)return false;
+ const p=lv3Pieces[lv3Drag.name];lv3Drag=null;
+ const boy=rect(x,y,127,515,616,665),girl=rect(x,y,746,516,1233,670);
+ const correct=!cancelled&&(p.correct==='boy'?boy:girl);
+ if(correct){
+  p.placed=true;p.x=p.dropX;p.y=p.dropY;
+  sfx('benar');drawSelection();
+  if(Object.values(lv3Pieces).every(item=>item.placed)){
+   lv3CompleteTimer=setTimeout(()=>{if(scene==='lv3_quiz'&&waiting)go('lv3_yes')},900);
+  }
+ }else{
+  if(!cancelled)sfx('salah');
+  level3Return(p);
+ }
+ return true;
+}
+
+// LEVEL 4 — lingkari makanan berbahan tahu sesuai anotasi pemilik proyek.
+// 0 Mie Goreng (salah), 1 Gethuk (salah), 2 Tahu isi (benar),
+// 3 Tahu Bakso (benar), 4 Soto (salah).
+// Tombol "Lihat Jawaban" tidak ditampilkan: layar memakai frame video ASLI
+// sebelum tombol tersebut masuk. Gambar sumber dan video tidak diubah.
+const LV4_CORRECT=[2,3];
+const lv4Marks=[
+ {x:328,y:273,rx:133,ry:91,sx:433,sy:224},  // Mie Goreng
+ {x:640,y:280,rx:126,ry:104,sx:739,sy:221},  // Gethuk
+ {x:979,y:275,rx:133,ry:91,sx:1079,sy:221},// Tahu isi
+ {x:473,y:542,rx:169,ry:96,sx:601,sy:486}, // Tahu Bakso
+ {x:836,y:546,rx:142,ry:94,sx:950,sy:475}  // Soto
+];
+let lv4WrongIndex=-1,lv4WrongTimer=0,lv4SuccessTimer=0;
+function resetLv4(){
+ if(lv4WrongTimer)clearTimeout(lv4WrongTimer);
+ if(lv4SuccessTimer)clearTimeout(lv4SuccessTimer);
+ lv4WrongTimer=0;lv4SuccessTimer=0;lv4WrongIndex=-1;
+}
+function drawLv4Mark(index,correct){
+ const m=lv4Marks[index];if(!m)return;
+ const color=correct?'#10b85b':'#e83139';
+ ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+ ctx.shadowColor=correct?'rgba(7,105,38,.5)':'rgba(140,15,21,.5)';ctx.shadowBlur=7;
+ ctx.strokeStyle='rgba(255,255,255,.87)';ctx.lineWidth=11;
+ ctx.beginPath();ctx.ellipse(m.x,m.y,m.rx,m.ry,-.035,0,Math.PI*2);ctx.stroke();
+ ctx.strokeStyle=color;ctx.lineWidth=6;
+ ctx.beginPath();ctx.ellipse(m.x,m.y,m.rx,m.ry,-.035,0,Math.PI*2);ctx.stroke();
+ // Simbol centang atau silang muncul hanya setelah pemain menyentuh gambar.
+ ctx.shadowBlur=0;ctx.beginPath();ctx.arc(m.sx,m.sy,25,0,Math.PI*2);
+ ctx.fillStyle='rgba(255,255,255,.96)';ctx.fill();
+ ctx.lineWidth=3;ctx.strokeStyle=color;ctx.stroke();
+ const drawSign=()=>{
+  ctx.beginPath();
+  if(correct){ctx.moveTo(m.sx-13,m.sy);ctx.lineTo(m.sx-3,m.sy+10);ctx.lineTo(m.sx+16,m.sy-12)}
+  else{ctx.moveTo(m.sx-11,m.sy-11);ctx.lineTo(m.sx+11,m.sy+11);ctx.moveTo(m.sx+11,m.sy-11);ctx.lineTo(m.sx-11,m.sy+11)}
+  ctx.stroke();
+ };
+ ctx.lineWidth=10;ctx.strokeStyle='rgba(255,255,255,.9)';drawSign();
+ ctx.lineWidth=7;ctx.strokeStyle=color;drawSign();
+ ctx.restore();
+}
+function chooseLv4(index){
+ if(scene!=='lv4_quiz'||!waiting||lv4SuccessTimer)return false;
+ if(index<0||index>=lv4Marks.length)return false;
+ if(LV4_CORRECT.includes(index)){
+  if(selected.includes(index))return true;
+  selected.push(index);sfx('benar');drawSelection();
+  if(LV4_CORRECT.every(i=>selected.includes(i))){
+   // Beri waktu agar dua centang hijau terlihat sebelum beralih ke HEBAT!.
+   lv4SuccessTimer=setTimeout(()=>{
+    if(scene==='lv4_quiz'&&waiting)go('lv4_yes');
+    lv4SuccessTimer=0;
+   },900);
+  }
+ }else{
+  sfx('salah');lv4WrongIndex=index;
+  if(lv4WrongTimer)clearTimeout(lv4WrongTimer);
+  drawSelection();
+  lv4WrongTimer=setTimeout(()=>{
+   lv4WrongIndex=-1;lv4WrongTimer=0;
+   if(scene==='lv4_quiz')drawSelection();
+  },800);
+ }
+ return true;
+}
+// LEVEL 5 – garis dinamis menuju kedelai, tanpa tombol Lihat Jawaban.
+// Identifikasi berdasarkan anotasi pemilik: 1 tempe atas, 5 kecap,
+// 6 tahu putih/kuning, 7 tempe bawah, 9 susu kedelai. Yang lain salah.
+// Koordinat semua item mengikuti gambar 1280x720, dan terskala otomatis.
+const lv5Foods={
+ 0:{name:'Sosis',x:148,y:267,r:98,from:[226,297],to:[518,555],cp1:[334,329],cp2:[479,483]},
+ 1:{name:'Tempe atas',x:380,y:140,r:98,from:[380,230],to:[553,515],cp1:[371,317],cp2:[502,385]},
+ 2:{name:'Telur gulung',x:644,y:280,r:103,from:[642,380],to:[614,475],cp1:[641,420],cp2:[618,455]},
+ 3:{name:'Permen',x:901,y:142,r:105,from:[851,226],to:[688,495],cp1:[827,333],cp2:[731,422]},
+ 4:{name:'Sate',x:1134,y:258,r:105,from:[1038,289],to:[710,538],cp1:[901,335],cp2:[782,458]},
+ 5:{name:'Kecap kedelai',x:380,y:434,r:95,from:[460,460],to:[524,530],cp1:[485,463],cp2:[521,504]},
+ 6:{name:'Tahu putih kuning',x:854,y:429,r:94,from:[773,462],to:[718,531],cp1:[754,486],cp2:[731,505]},
+ 7:{name:'Tempe bawah',x:153,y:580,r:107,from:[256,606],to:[497,601],cp1:[354,556],cp2:[423,565]},
+ 9:{name:'Susu kedelai',x:1100,y:582,r:105,from:[1002,605],to:[740,605],cp1:[932,562],cp2:[810,572]}
+};
+let lv5WrongIndex=-1,lv5WrongTimer=0,lv5SuccessTimer=0;
+function resetLv5(){
+ if(lv5WrongTimer)clearTimeout(lv5WrongTimer);
+ if(lv5SuccessTimer)clearTimeout(lv5SuccessTimer);
+ lv5WrongIndex=-1;lv5WrongTimer=0;lv5SuccessTimer=0;
+}
+function lv5DrawLine(i,correct){
+ const item=lv5Foods[i];if(!item)return;
+ const color=correct?'#159d35':'#ef3545';
+ const p=item.from,q=item.to,c1=item.cp1,c2=item.cp2;
+ const stroke=()=>{
+  ctx.beginPath();ctx.moveTo(p[0],p[1]);
+  ctx.bezierCurveTo(c1[0],c1[1],c2[0],c2[1],q[0],q[1]);ctx.stroke();
+ };
+ ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+ ctx.shadowColor=correct?'rgba(28,134,54,.25)':'rgba(170,30,50,.3)';ctx.shadowBlur=5;
+ ctx.strokeStyle='rgba(255,255,255,.94)';ctx.lineWidth=11;stroke();
+ ctx.shadowBlur=0;ctx.strokeStyle=color;ctx.lineWidth=6.5;stroke();
+ // Small connector nodes as in the approved visual reference.
+ for(const point of [p,q]){
+  ctx.beginPath();ctx.arc(point[0],point[1],9,0,Math.PI*2);
+  ctx.fillStyle='#fffdf3';ctx.fill();ctx.lineWidth=4;ctx.strokeStyle=color;ctx.stroke();
+ }
+ if(!correct){
+  // Make wrong choices identifiable for children while the red line is visible.
+  ctx.beginPath();ctx.arc(item.x+47,item.y-42,22,0,Math.PI*2);
+  ctx.fillStyle='rgba(255,255,255,.94)';ctx.fill();
+  ctx.strokeStyle=color;ctx.lineWidth=3;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(item.x+37,item.y-52);ctx.lineTo(item.x+57,item.y-32);
+  ctx.moveTo(item.x+57,item.y-52);ctx.lineTo(item.x+37,item.y-32);
+  ctx.lineWidth=6;ctx.strokeStyle=color;ctx.stroke();
+ }
+ ctx.restore();
+}
+function drawLv5Connections(){
+ for(const i of selected){if(L5CORRECT.includes(i))lv5DrawLine(i,true)}
+ if(lv5WrongIndex>=0)lv5DrawLine(lv5WrongIndex,false);
+}
+function chooseLv5At(x,y){
+ if(scene!=='lv5_quiz'||!waiting||lv5SuccessTimer)return false;
+ const entry=Object.entries(lv5Foods).find(([i,o])=>Math.hypot(x-o.x,y-o.y)<=o.r);
+ if(!entry)return false; // Kedelai di tengah adalah petunjuk, bukan pilihan.
+ const i=Number(entry[0]);
+ if(L5CORRECT.includes(i)){
+  if(selected.includes(i))return true;
+  selected.push(i);sfx('benar');drawSelection();
+  if(L5CORRECT.every(i=>selected.includes(i))){
+   lv5SuccessTimer=setTimeout(()=>{
+    if(scene==='lv5_quiz'&&waiting)go('lv5_yes');
+    lv5SuccessTimer=0;
+   },1050); // Show the final green path before awarding the star.
+  }
+ }else{
+  sfx('salah');lv5WrongIndex=i;
+  if(lv5WrongTimer)clearTimeout(lv5WrongTimer);
+  drawSelection();
+  lv5WrongTimer=setTimeout(()=>{
+   lv5WrongIndex=-1;lv5WrongTimer=0;
+   if(scene==='lv5_quiz')drawSelection();
+  },1800);
+ }
+ return true;
+}
+
+// Keenam lingkaran putih kembali ke posisi pada papan kayu kuis sebelumnya;
+// isi kartu tetap menggunakan gambar proses dari Slide 17 terbaru.
+const LV2_CIRCLES=[[301,320],[560,320],[816,322],[300,536],[560,535],[816,535]];
+function lv2CircleCenter(b,index){const c=LV2_CIRCLES[index];return {x:c[0],y:c[1],r:28}}
+function drawOrderNumber(n,b,index){
+ const c=lv2CircleCenter(b,index);
+ ctx.save();
+ ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.font='bold 34px sans-serif';
+ ctx.lineWidth=8;ctx.strokeStyle='rgba(120,45,10,.95)';
+ ctx.strokeText(String(n),c.x,c.y+1);
+ ctx.fillStyle='#ffd84a';
+ ctx.fillText(String(n),c.x,c.y+1);
+ ctx.restore();
+}
+function drawSelection(){
+ ctx.clearRect(0,0,1280,720);
+ if(scene==='lv3_quiz'){if(waiting)renderLv3Pieces();return;}
+ if(scene==='lv4_quiz'){
+  selected.forEach(i=>drawLv4Mark(i,true));
+  if(lv4WrongIndex>=0)drawLv4Mark(lv4WrongIndex,false);
+  return;
+ }
+ if(scene==='lv5_quiz'){drawLv5Connections();return;}
+ const areas=boxes[scene];if(!areas)return;
+ if(scene!=='lv2_quiz' && hold.complete && hold.naturalWidth){
+  selected.forEach(i=>{const b=areas[i];if(!b)return;
+   const pad=4;ctx.save();ctx.drawImage(hold,b[0],b[1],b[2]-b[0],b[3]-b[1],b[0]-pad,b[1]-pad,b[2]-b[0]+2*pad,b[3]-b[1]+2*pad);ctx.restore();
+  });
+ }
+ if(scene==='lv2_quiz')selected.forEach((idx,order)=>{const b=areas[idx];if(b)drawOrderNumber(order+1,b,idx)});
+}
+hold.addEventListener('load',drawSelection);
+function holdScene(){
+ video.pause();lv2Video.pause();
+ playing=false;waiting=true;showFrame(scene);drawSelection();
+ if(scene==='ending'&&!endingCelebrated){endingCelebrated=true;sfx('benar');}
+}
+function isLv2Clip(id){return id==='lv2_process'||id==='lv2_quiz'}
+function startLv2Clip(ticket){
+ if(ticket!==playToken||!isLv2Clip(scene)||!playing)return;
+ const p=lv2Video.play();
+ if(p&&typeof p.then==='function')p.then(()=>{
+   if(ticket!==playToken||!isLv2Clip(scene)||!playing)return;
+   const reveal=()=>{
+     if(ticket===playToken&&isLv2Clip(scene)&&playing){
+       hold.style.display=(scene==='lv2_quiz'?'block':'none');gestureNeeded=false;
+     }
+   };
+   if(typeof lv2Video.requestVideoFrameCallback==='function')lv2Video.requestVideoFrameCallback(reveal);
+   else reveal();
+   if(scene==='lv2_quiz')playLv2Narration();
+ }).catch(()=>{
+   if(ticket===playToken&&isLv2Clip(scene)){
+     playing=false;gestureNeeded=true;showFrame(scene);
+   }
+ });
+}
+function goLv2Clip(id){
+ if(!SCENES[id])return;
+ stopLv2Narration();
+ topNav.classList.toggle('lv2-quiz-layout',id==='lv2_quiz');
+ ++playToken;scene=id;waiting=false;playing=true;gestureNeeded=false;
+ clearSelection();showFrame(id);drawSelection();
+ video.pause();lv2Video.pause();
+ lv2Video.style.display='block';
+ const ticket=playToken;
+ lv2Video.src='level2/'+(id==='lv2_process'?'slide15.mp4':'slide17.mp4');
+ lv2Video.muted=!soundEnabled;
+ lv2QuizNarration.muted=!soundEnabled;
+ lv2Video.addEventListener('loadeddata',()=>{
+   if(ticket!==playToken||scene!==id||!playing)return;
+   if(lv2Video.currentTime>0.01){
+     lv2Video.currentTime=0;
+     lv2Video.addEventListener('seeked',()=>startLv2Clip(ticket),{once:true});
+   }else startLv2Clip(ticket);
+ },{once:true});
+ lv2Video.load();
+}
+lv2Video.addEventListener('ended',()=>{if(playing&&isLv2Clip(scene))holdScene()});
+function startPlayback(id,ticket){
+ if(ticket!==playToken || scene!==id || !playing)return;
+ const p=video.play();if(p&&typeof p.then==='function')p.then(()=>{if(ticket===playToken){hold.style.display=(id==='lv3_quiz'||id==='lv4_quiz'||id==='lv5_quiz'?'block':'none');gestureNeeded=false;}}).catch(()=>{if(ticket===playToken){playing=false;waiting=(scene==='lv3_quiz'||scene==='lv4_quiz'||scene==='lv5_quiz');gestureNeeded=scene!=='lv3_quiz'&&scene!=='lv4_quiz'&&scene!=='lv5_quiz';showFrame(scene);drawSelection();}});
+}
+function go(id){
+ if(!SCENES[id])return;
+ if(isLv2Clip(id)){goLv2Clip(id);return;}
+ stopLv2Narration();
+ topNav.classList.remove('lv2-quiz-layout');
+ lv2Video.pause();lv2Video.style.display='none';
+ if(id==='ending')endingCelebrated=false;
+ ++playToken;scene=id;waiting=false;playing=true;gestureNeeded=false;clearSelection();waiting=(id==='lv3_quiz'||id==='lv4_quiz'||id==='lv5_quiz');showFrame(id);drawSelection();
+ const ticket=playToken;video.pause();const at=SCENES[id].from;
+ if(video.readyState>=1){if(Math.abs(video.currentTime-at)<.045)startPlayback(id,ticket);else video.currentTime=at;}
+ else video.addEventListener('loadedmetadata',()=>{if(ticket===playToken)video.currentTime=at;},{once:true});
+}
+video.addEventListener('seeked',()=>{if(playing)startPlayback(scene,playToken)});
+function tick(){const currentVideo=isLv2Clip(scene)?lv2Video:video;
+ if(playing&&currentVideo.readyState>=2&&!currentVideo.seeking&&currentVideo.currentTime>=SCENES[scene].to){
+ const end=SCENES[scene].then;
+ if(end==='wait')holdScene();else if(end==='map')go(mapScene());else go(end);
+}drawPlayerOverlay();requestAnimationFrame(tick)}requestAnimationFrame(tick);
+video.addEventListener('ended',()=>{if(playing)holdScene()});
+function mapScene(){return 'map'+Math.min(progress,4)}
+function selectSingle(i){choice=i;selected=[i];drawSelection()}
+function selectMulti(i){const at=selected.indexOf(i);if(at>=0)selected.splice(at,1);else selected.push(i);drawSelection()}
+function setProgress(lvl){progress=Math.max(progress,lvl);try{localStorage.setItem('kt_full_progress',String(progress))}catch{}}
+function result(lvl,ok){sfx(ok?'benar':'salah');go('lv'+lvl+(ok?'_yes':'_no'))}
+function answer(lvl){
+ if(lvl===1){if(choice>=0)result(1,choice===0);return}
+ if(lvl===2){if(selected.length===6)result(2,selected.every((v,i)=>v===correctOrder[i]));return}
+ if(lvl===3){if(choice>=0)result(3,choice===0);return} // kelayakan jawaban ditandai provisional
+ if(lvl===4){if(selected.length)result(4,selected.length===L4CORRECT.length&&selected.every(v=>L4CORRECT.includes(v)));return}
+ if(lvl===5){if(L5CORRECT.every(i=>selected.includes(i)))go('lv5_yes');return}
+}
+function choose(x,y){if(scene==='lv3_quiz')return false;const areas=boxes[scene];if(!areas)return false;
+ for(let i=0;i<areas.length;i++)if(inBox(x,y,areas[i])){
+  if(scene==='lv4_quiz'){chooseLv4(i);}
+  else if(scene==='lv1_quiz'||scene==='lv3_quiz'){
+    selectSingle(i);if(scene==='lv3_quiz')answer(3);else sfx('sring');
+  }
+  else if(scene==='lv2_quiz'){
+    if(!selected.includes(i)){
+      selected.push(i);drawSelection();
+      sfx('sring');
+      if(selected.length===6)setTimeout(()=>{if(scene==='lv2_quiz'&&waiting)answer(2)},180);
+    }else sfx('ulangi');
+  }
+  else{
+    const wasSelected=selected.includes(i);
+    selectMulti(i);sfx(wasSelected?'ulangi':'sring');
+  }
+  return true;
+ }return false;
+}
+// Tombol navigasi asli (1280x720): perbaikan lokasi area sentuh.
+// Level 5 tidak memiliki tombol Lanjutkan pada sumber MP4: pengantar Level 5
+// otomatis menuju kuis setelah narasi. Tidak dibuat tombol transparan tambahan.
+const visibleContinueButtons={
+  lv3_intro:    {area:[484,592,813,702], next:'lv3_demo', sound:'lanjutkan'},
+  lv3_demo:     {area:[481,594,807,701], next:'lv3_quiz', sound:'lanjutkan'},
+  lv4_intro:    {area:[496,534,982,661], next:'lv4_continue', sound:'mulai'},
+  lv4_continue: {area:[471,540,820,650], next:'lv4_quiz', sound:'lanjutkan', visibleFrom:178.17}
+};
+function tapVisibleContinue(x,y){
+ const target=visibleContinueButtons[scene];
+ if(!target || !inBox(x,y,target.area))return false;
+ // Jangan aktifkan tombol sebelum gambarnya muncul pada animasi Level 4.
+ if(scene==='lv4_continue' && playing && !video.seeking && video.currentTime<target.visibleFrom)return false;
+ sfx(target.sound);go(target.next);return true;
+}
+function tap(x,y){
+ if(gestureNeeded){
+   gestureNeeded=false;unlockAudio();
+   // Jika gambar tombol sudah terlihat, sentuhan pertama langsung berfungsi.
+   if(tapVisibleContinue(x,y))return;
+   sfx('sring');go(scene);return;
+ }
+ // Terima sentuhan tombol asli walaupun animasi masih memainkan latar.
+ // Setiap navigasi mengunci scene lewat go(), sehingga tidak terjadi double-tap.
+ if((waiting||playing) && tapVisibleContinue(x,y))return;
+ if(!waiting)return;
+ if(scene.startsWith('map')){
+  if(rect(x,y,1174,6,1278,120)){toggleSound();return}
+  // Main original button and arrow advance only to unlocked / immediately next level.
+  if(rect(x,y,395,540,925,718)||rect(x,y,1090,528,1245,708)){
+   sfx('mulai');
+   if(progress===5)go('ending');
+   else if(progress===0)openOriginalLevel1(true);
+   else go(lvlStarts[progress]);return;
+  }
+  // Replay previously unlocked level using exactly the original level circles.
+  const icons=[[38,248,260,466],[289,245,511,467],[535,245,760,469],[787,246,1002,471],[1026,246,1249,468]];
+  for(let i=0;i<5;i++)if(inBox(x,y,icons[i])&&i<=progress){
+   sfx('mulai');if(i===0)openOriginalLevel1(true);else go(lvlStarts[i]);return
+  }
+  return;
+ }
+ // Speaker icons appear in source on title/map scenes. Do not draw additional controls.
+ if(scene==='intro'&&rect(x,y,1090,534,1280,720)){sfx('panah');go('title');}
+ else if(scene==='title'&&rect(x,y,490,532,822,707)){sfx('mulai');go('objectives');}
+ else if(scene==='objectives'&&rect(x,y,1098,526,1280,720)){sfx('panah');go('roadmap');}
+ else if(scene==='lv1_intro'&&rect(x,y,825,538,1250,714)){sfx('lanjutkan');go('lv1_farm');}
+ else if(scene==='lv2_intro'&&rect(x,y,395,520,880,716)){sfx('mulai');go('lv2_process');}
+ // Slide 15 tidak memiliki tombol LANJUTKAN di pojok bawah; gunakan panah hijau pojok atas ketika video selesai.
+ else if(scene==='lv3_quiz'){return;} // Level 3 hanya menerima drag-and-drop, bukan ketuk tunggal.
+ else if(scene==='lv4_quiz'){choose(x,y);return;} // Jawaban Level 4 langsung dinilai; tidak ada Lihat Jawaban.
+ else if(scene==='lv5_quiz'){chooseLv5At(x,y);return;} // Garis hijau/merah interaktif, tanpa tombol Lihat Jawaban.
+ else if(scene.startsWith('lv')&&scene.endsWith('_quiz')){
+  // Existing 'Lihat Jawaban' buttons take precedence when selected.
+  const submit={lv1_quiz:[864,576,1243,719]};
+  if(submit[scene]&&inBox(x,y,submit[scene])){if(selected.length===0&&choice<0)sfx('ulangi');answer(Number(scene[2]));return}
+  if(choose(x,y))return;
+ }
+ else if(scene.startsWith('lv')&&scene.endsWith('_yes')){
+  const lev=Number(scene[2]);const areas={1:[380,548,951,719],2:[820,530,1259,719],3:[801,528,1230,715],4:[840,525,1245,717],5:[808,520,1252,713]};
+  if(inBox(x,y,areas[lev])){sfx('bintang');setProgress(lev);if(lev===5)go('ending');else go(mapScene())}
+ }
+ else if(scene.startsWith('lv')&&scene.endsWith('_no')){
+  const lev=Number(scene[2]);if(rect(x,y,1164,0,1280,124)){sfx('panah');go(mapScene());return}
+  if(rect(x,y,580,505,1245,717)){sfx('ulangi');go('lv'+lev+'_quiz');}
+ }
+ else if(scene==='ending'){if(rect(x,y,0,0,1280,720)){sfx('sring');go(mapScene());}}
+}
+function pointerGamePosition(e){const r=game.getBoundingClientRect();return{x:(e.clientX-r.left)*1280/r.width,y:(e.clientY-r.top)*720/r.height};}
+TOUCH.addEventListener('pointerdown',e=>{
+ unlockAudio();
+ const p=pointerGamePosition(e);
+ if(level3DragStart(p.x,p.y,e.pointerId)){
+  e.preventDefault();try{TOUCH.setPointerCapture(e.pointerId)}catch(err){}
+ }
+},{passive:false});
+TOUCH.addEventListener('pointermove',e=>{
+ if(!lv3Drag)return;
+ e.preventDefault();const p=pointerGamePosition(e);
+ level3DragMove(p.x,p.y,e.pointerId);
+},{passive:false});
+TOUCH.addEventListener('pointerup',e=>{
+ e.preventDefault();const p=pointerGamePosition(e);
+ if(level3DragEnd(p.x,p.y,e.pointerId))return;
+ if(scene==='lv3_quiz'&&waiting)return; // abaikan tap tanpa memindahkan tahu
+ tap(p.x,p.y);
+});
+TOUCH.addEventListener('pointercancel',e=>{
+ if(!lv3Drag)return;
+ const p=pointerGamePosition(e);
+ level3DragEnd(p.x,p.y,e.pointerId,true);
+});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='Backspace'){e.preventDefault();if(!level1Active){sfx('panah');go(mapScene())}}});
+// Navigasi tambahan; menggunakan fungsi game yang SUDAH ADA, tanpa melompati
+// penilaian kuis, mengubah aturan bintang, atau mengganti waktu video.
+function navClick(kind){
+ if(namePromptOpen||guideActive||level1Finishing)return;
+ if(level1Active){
+   // Selama Level 1 diputar melalui iframe, event diterima oleh modul lama
+   // dengan fungsi dispatch/enter yang sama persis seperti sentuhan layar.
+   level1Signal('kt:toolbar-'+kind);return;
+ }
+ if(kind==='mulai'){
+   if(scene.startsWith('map'))tap(640,620);
+ }else if(kind==='lanjut'){
+   if(scene==='lv2_process' && waiting){sfx('lanjutkan');go('lv2_quiz');return;}
+   const controls={
+     intro:[1205,620],title:[630,620],objectives:[1200,620],
+     lv2_intro:[640,615],
+     lv3_intro:[640,650],lv3_demo:[640,650],
+     lv4_intro:[700,605],lv4_continue:[630,595]
+   };
+   const point=controls[scene];if(point)tap(point[0],point[1]);
+ }else if(kind==='kembali'){
+   const previous={
+     title:'intro',objectives:'title',roadmap:'objectives',
+     lv2_process:'lv2_intro',lv2_quiz:'lv2_process',
+     lv3_demo:'lv3_intro',lv3_quiz:'lv3_demo',
+     lv4_continue:'lv4_intro',lv4_quiz:'lv4_continue',
+     lv5_quiz:'lv5_intro',ending:'lv5_yes'
+   };
+   const before=previous[scene]||((/^lv[2-5]_(yes|no)$/.test(scene))?scene.replace(/_(yes|no)$/,'_quiz'):null);
+   if(before){sfx('panah');go(before);}
+ }else if(kind==='ulangi'){
+   const m=scene.match(/^lv([2-5])_(quiz|yes|no)$/);
+   if(m){sfx('ulangi');go('lv'+m[1]+'_quiz');}
+   else if(scene==='ending'){sfx('ulangi');go('lv5_quiz');}
+ }
+}
+topNav.addEventListener('click',event=>{
+ const button=event.target.closest('button[data-nav]');
+ if(button)navClick(button.dataset.nav);
+});
+if(progress>0)topNav.classList.add('visible');
+
+// Optional testing hooks are not gameplay elements and render nothing.
+window.KampungTahu={
+ getState:()=>({playerName,namePromptOpen,guideActive,guideComplete,guideDismissed,scene,progress,waiting,playing,choice,selected:[...selected],level1Active,level1Finishing,soundEnabled,lastEffect,lv4WrongIndex,lv4Correct:[...selected].filter(i=>LV4_CORRECT.includes(i)),lv5WrongIndex,lv5Correct:[...selected].filter(i=>L5CORRECT.includes(i)),lv3Pieces:Object.fromEntries(Object.entries(lv3Pieces).map(([name,p])=>[name,{x:p.x,y:p.y,placed:p.placed}]))}),
+ tap,go,answer,
+ back:()=>{if(level1Active)level1Signal('kt:back');else{sfx('panah');go(mapScene())}},
+ pauseVideo:gamePause,resumeVideo:gameResume,
+ debugPause:holdScene,correctOrder,L4CORRECT,L5CORRECT,level3DragStart,level3DragMove,level3DragEnd,chooseLv4,chooseLv5At
+};
+showFrame(progress>0?mapScene():'intro');
+const override=new URLSearchParams(location.search).get('video');video.src=override||'full.mp4';
+// Kunjungan pertama memakai Level 1 CERIA (dari ZIP pertama) sebagai pintu masuk.
+// Kunjungan selanjutnya melanjutkan peta level yang sudah terbuka.
+if(progress===0)openOriginalLevel1(false);
+else if(!playerName)showNameForm();
+video.addEventListener('loadedmetadata',()=>{
+ if(!playing&&!level1Active)go(progress>0?mapScene():'intro')
+},{once:true});
+</script></body></html>

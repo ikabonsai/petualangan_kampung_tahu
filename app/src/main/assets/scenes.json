@@ -1,0 +1,242 @@
+{
+  "intro": {
+    "from": 0.2,
+    "to": 7.85,
+    "hold": 7.45,
+    "then": "wait",
+    "image": "intro.jpg"
+  },
+  "title": {
+    "from": 8.06,
+    "to": 14.22,
+    "hold": 13.55,
+    "then": "wait",
+    "image": "title.jpg"
+  },
+  "objectives": {
+    "from": 14.36,
+    "to": 24.28,
+    "hold": 23.93,
+    "then": "wait",
+    "image": "objectives.jpg"
+  },
+  "roadmap": {
+    "from": 24.46,
+    "to": 32.29,
+    "hold": 31.9,
+    "then": "map",
+    "image": "roadmap.jpg"
+  },
+  "map0": {
+    "from": 32.51,
+    "to": 40.25,
+    "hold": 39.65,
+    "then": "wait",
+    "image": "map0.jpg"
+  },
+  "lv1_intro": {
+    "from": 40.49,
+    "to": 44.96,
+    "hold": 44.6,
+    "then": "wait",
+    "image": "lv1_intro.jpg"
+  },
+  "lv1_farm": {
+    "from": 45.16,
+    "to": 53.52,
+    "hold": 53.25,
+    "then": "lv1_quiz",
+    "image": "lv1_farm.jpg"
+  },
+  "lv1_quiz": {
+    "from": 53.75,
+    "to": 58.33,
+    "hold": 57.85,
+    "then": "wait",
+    "image": "lv1_quiz.jpg"
+  },
+  "lv1_yes": {
+    "from": 58.61,
+    "to": 62.88,
+    "hold": 62.5,
+    "then": "wait",
+    "image": "lv1_yes.jpg"
+  },
+  "lv1_no": {
+    "from": 63.2,
+    "to": 66.25,
+    "hold": 65.93,
+    "then": "wait",
+    "image": "lv1_no.jpg"
+  },
+  "map1": {
+    "from": 66.5,
+    "to": 70.92,
+    "hold": 70.6,
+    "then": "wait",
+    "image": "map1.jpg"
+  },
+  "lv2_intro": {
+    "from": 75.3,
+    "to": 82.52,
+    "hold": 82.05,
+    "then": "wait",
+    "image": "lv2_intro.jpg"
+  },
+  "lv2_process": {
+    "from": 0.0,
+    "to": 54.57,
+    "hold": 54.53,
+    "then": "wait",
+    "image": "lv2_slide15_end.jpg",
+    "videoSource": "level2/slide15.mp4"
+  },
+  "lv2_quiz": {
+    "from": 0.0,
+    "to": 5.0,
+    "hold": 4.95,
+    "then": "wait",
+    "image": "lv2_slide17_end.jpg",
+    "videoSource": "level2/slide17.mp4"
+  },
+  "lv2_yes": {
+    "from": 117.82,
+    "to": 120.27,
+    "hold": 120.05,
+    "then": "wait",
+    "image": "lv2_yes.jpg"
+  },
+  "lv2_no": {
+    "from": 120.52,
+    "to": 123.54,
+    "hold": 123.25,
+    "then": "wait",
+    "image": "lv2_no.jpg"
+  },
+  "map2": {
+    "from": 123.9,
+    "to": 131.53,
+    "hold": 131.3,
+    "then": "wait",
+    "image": "map2.jpg"
+  },
+  "lv3_intro": {
+    "from": 131.88,
+    "to": 140.18,
+    "hold": 139.7,
+    "then": "wait",
+    "image": "lv3_intro.jpg"
+  },
+  "lv3_demo": {
+    "from": 140.24,
+    "to": 148.27,
+    "hold": 147.95,
+    "then": "wait",
+    "image": "lv3_demo.jpg"
+  },
+  "lv3_quiz": {
+    "from": 148.56,
+    "to": 154.11,
+    "hold": 153.75,
+    "then": "wait",
+    "image": "lv3_quiz.jpg"
+  },
+  "lv3_yes": {
+    "from": 154.38,
+    "to": 155.45,
+    "hold": 155.29,
+    "then": "wait",
+    "image": "lv3_yes.jpg"
+  },
+  "lv3_no": {
+    "from": 155.72,
+    "to": 158.76,
+    "hold": 158.45,
+    "then": "wait",
+    "image": "lv3_no.jpg"
+  },
+  "map3": {
+    "from": 158.99,
+    "to": 168.72,
+    "hold": 168.38,
+    "then": "wait",
+    "image": "map3.jpg"
+  },
+  "lv4_intro": {
+    "from": 169.02,
+    "to": 175.78,
+    "hold": 175.48,
+    "then": "wait",
+    "image": "lv4_intro.jpg"
+  },
+  "lv4_continue": {
+    "from": 175.9,
+    "to": 178.76,
+    "hold": 178.51,
+    "then": "wait",
+    "image": "lv4_continue.jpg"
+  },
+  "lv4_quiz": {
+    "from": 179.04,
+    "to": 188.77,
+    "hold": 188.48,
+    "then": "wait",
+    "image": "lv4_quiz.jpg"
+  },
+  "lv4_yes": {
+    "from": 189.05,
+    "to": 190.12,
+    "hold": 189.93,
+    "then": "wait",
+    "image": "lv4_yes.jpg"
+  },
+  "lv4_no": {
+    "from": 190.42,
+    "to": 198.0,
+    "hold": 197.68,
+    "then": "wait",
+    "image": "lv4_no.jpg"
+  },
+  "map4": {
+    "from": 198.26,
+    "to": 208.01,
+    "hold": 207.64,
+    "then": "wait",
+    "image": "map4.jpg"
+  },
+  "lv5_intro": {
+    "from": 208.3,
+    "to": 216.01,
+    "hold": 215.72,
+    "then": "lv5_quiz",
+    "image": "lv5_intro.jpg"
+  },
+  "lv5_quiz": {
+    "from": 216.3,
+    "to": 219.2,
+    "hold": 219.05,
+    "then": "wait",
+    "image": "lv5_quiz.jpg"
+  },
+  "lv5_yes": {
+    "from": 226.27,
+    "to": 227.31,
+    "hold": 227.13,
+    "then": "wait",
+    "image": "lv5_yes.jpg"
+  },
+  "lv5_no": {
+    "from": 227.57,
+    "to": 235.18,
+    "hold": 234.85,
+    "then": "wait",
+    "image": "lv5_no.jpg"
+  },
+  "ending": {
+    "from": 235.53,
+    "to": 243.17,
+    "hold": 242.77,
+    "then": "wait",
+    "image": "ending.jpg"
+  }
+}
