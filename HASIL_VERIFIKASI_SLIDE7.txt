@@ -1,0 +1,8 @@
+Verifikasi penggantian Slide 7 Level 1
+
+Berkas asli identik: 98
+Berkas asli yang diubah: ['app/src/main/assets/level1/index.html']
+Video baru sama persis dengan unggahan: SHA-256 63ff6e66a7c03398b6c78a2198353509272f5a23916cb4dae4b3cb07355496d7
+Aset tambahan hanya MP4 Slide 7, frame awal/akhir, dan frame penghubung ke kebun.
+Tidak ada perubahan pada halaman utama, kuis, level lain, atau video asli.
+Pengujian sintaks, transisi dan regresi browser lolos. Android fisik belum diuji.

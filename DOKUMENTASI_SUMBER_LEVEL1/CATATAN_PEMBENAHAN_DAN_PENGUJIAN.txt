@@ -1,0 +1,48 @@
+CATATAN TEKNIS — REVISI LEVEL 1: EFEK SUARA CERIA
+
+Sumber: ZIP 'Petualangan_Kampung_Tahu_Level1_Revisi_Suara_Dan_Kuis.zip' yang pengguna kirim.
+Semua file visual/stills dan level1.mp4 dipertahankan persis tanpa pengubahan isi.
+
+ALASAN REVISI
+Versi lama hanya memakai oscillator Web Audio dengan gain 0.10 dan nada tap sangat pendek.
+Pada browser tertentu AudioContext harus diaktifkan oleh gestur pengguna; sentuhan pertama
+bisa hanya memulai video dan tidak mengeluarkan efek yang terdengar.
+
+PERBAIKAN
+1. Berkas WAV 44.1 kHz PCM 16-bit mono, delapan efek yang jelas dan bernada ceria.
+2. Pemutaran efek dengan HTMLAudioElement.play() langsung dari event pointerup/touchend.
+3. Penyiapan Web Audio pada pointerdown; fallback multi-nada Web Audio jika play WAV gagal.
+4. Sentuhan pertama yang diperlukan untuk mengizinkan autoplay kini memicu 'sring'.
+5. Pengaturan suara diaktifkan secara default memakai penyimpanan preferensi versi baru,
+   sehingga pengaturan mute dari versi lama tidak membuat seluruh efek terdiam.
+6. Tombol speaker bawaan video pada layar peta tetap mengaktifkan/mematikan suara.
+7. Tidak ada tombol atau aset visual baru, dan logika A/B/C tidak diubah.
+
+PEMETAAN
+intro/panah -> panah.wav
+title/MULAI -> mulai.wav
+objectives/panah -> panah.wav
+map/MULAI PETUALANGAN -> mulai.wav
+level_intro/MASUK KE KEBUN -> lanjutkan.wav
+farm/LANJUTKAN -> sring.wav
+quiz/A -> benar.wav dan hasil benar
+quiz/B atau C -> salah.wav dan hasil salah
+success/AMBIL BINTANG! -> bintang.wav
+wrong/COBA LAGI! -> ulangi.wav
+wrong/ikon rumah -> panah.wav
+
+PENGUJIAN YANG DILAKUKAN
+- Uji sintaks JavaScript dengan Node: lolos.
+- Uji 11/11 transisi tombol dan nama efek menggunakan event mock di Node: lolos.
+- Uji keberhasilan A menyimpan bintang: lolos.
+- Uji sentuhan pertama di kondisi needGesture memanggil sring.wav: lolos.
+- Uji format dan durasi file audio WAV dengan ffprobe: lolos.
+- Dibandingkan dengan ZIP awal: berkas level1.mp4 dan seluruh stills identik.
+
+BATASAN PENGUJIAN
+- Browser Chromium otomatis di lingkungan ini memblokir navigasi (ERR_BLOCKED_BY_ADMINISTRATOR),
+  sehingga pemutaran suara langsung belum berhasil diuji lewat browser di lingkungan ini.
+- Keluaran fisik audio pada Android belum diverifikasi; perlu uji di perangkat pengguna.
+- Perangkat dapat membisukan media meskipun script memanggil audio; periksa volume media.
+
+STATUS: PRATINJAU HTML INTERAKTIF YANG SUDAH DIREVISI, BUKAN APK.

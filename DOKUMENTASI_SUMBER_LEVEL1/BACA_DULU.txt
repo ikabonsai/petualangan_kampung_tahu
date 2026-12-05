@@ -1,0 +1,35 @@
+PETUALANGAN DI KAMPUNG TAHU — LEVEL 1
+REVISI EFEK SUARA CERIA (SRINGG!)
+
+APA YANG DIPERBAIKI
+- Suara tidak lagi sekadar klik kecil sintetis: sekarang ada 8 berkas efek suara WAV asli di folder sfx/.
+- Tombol panah: panah.wav — desir/bling yang menyenangkan.
+- Tombol MULAI dan MULAI PETUALANGAN: mulai.wav — jingle ceria nada naik.
+- Tombol MASUK KE KEBUN: lanjutkan.wav — lonceng kecil.
+- Tombol LANJUTKAN di kebun: sring.wav — kilau 'sringg!'.
+- Jawaban benar (A. Kedelai): benar.wav — fanfare pendek, langsung ke adegan HEBAT!.
+- Jawaban salah (B. Kacang / C. Pisang): salah.wav — bunyi salah yang lembut, langsung ke adegan salah.
+- COBA LAGI! (fungsi ULANGI): ulangi.wav — bunyi pantulan ceria dan kembali ke soal.
+- AMBIL BINTANG!: bintang.wav — jingle hadiah.
+- Sentuhan pertama (jika browser perlu mengizinkan audio): sring.wav.
+- Tombol speaker asli pada peta tetap berfungsi membisukan/mengaktifkan suara.
+
+CARA MENCOBA
+1. Ekstrak ZIP ke folder baru. Jangan buka HTML di dalam aplikasi pembuka ZIP.
+2. Buka index.html di Google Chrome atau Microsoft Edge.
+3. Aktifkan volume MEDIA pada perangkat, bukan hanya volume notifikasi.
+4. Tunggu sampai adegan berhenti di tombol asli, kemudian klik/sentuh.
+5. Jika browser meminta aktivasi audio, sentuh layar sekali lagi. Sentuhan pembuka itu kini juga mengeluarkan suara sring.
+6. Coba buka sfx/sring.wav secara langsung di pemutar audio untuk memastikan suara dapat terdengar di perangkat.
+
+PENTING
+- Pastikan folder sfx/ selalu berada SEJAJAR dengan index.html dan level1.mp4.
+- Jangan menghapus file .wav karena efek suara ceria membutuhkan berkas tersebut.
+- Jika tombol pada peta telah membisukan suara, sentuh ikon speaker asli untuk mengaktifkannya.
+- Seluruh gambar, karakter, latar, tulisan dan video tetap dari sumber asli.
+- 'Lihat jawaban' tetap tergambar dalam video tetapi tidak perlu ditekan: pilih A/B/C secara langsung.
+- Tombol ulangi dalam video aslinya bertuliskan COBA LAGI!, dan dipakai sebagai ULANGI.
+- Ini PRATINJAU HTML interaktif, belum APK; audio fisik di perangkat Android perlu diuji langsung.
+
+SIFAT SUARA
+Efek-efek WAV adalah bunyi orisinal yang disintesis khusus untuk revisi ini, bukan cuplikan musik atau suara berhak cipta dari pihak lain.

@@ -1,0 +1,4 @@
+File asli: FULL LEVEL Petualangan Di Kampung Tahu.mp4
+File dalam proyek: app/src/main/assets/full.mp4
+SHA-256 kedua file (sama): 62097bbb4bf6e69965d941a45bc766e18dfa9353eb4c5426f945f66c4f6f2573
+Ukuran: 104982668 byte
